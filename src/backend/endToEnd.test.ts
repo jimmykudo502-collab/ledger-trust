@@ -133,6 +133,14 @@ describe("end to end with a made-up client (step 10)", () => {
     expect(preview.every((row) => row.duplicate && row.problem === null)).toBe(true);
     backend.imports.discard(source.token);
 
+    // The Q2 sample with fixed asset purchases and sales imports cleanly after Q1.
+    const q2 = backend.imports.openFile("q2.xlsx", fs.readFileSync(path.resolve(__dirname, "../../docs/sample-imports/made-up-rental-chequing-q2-2026-fixed-assets.xlsx")));
+    const q2Ref = { clientId, bankAccountId: chequing.id, token: q2.token, sheetIndex: 0 };
+    const q2Preview = backend.imports.preview(q2Ref, backend.imports.analyze(q2Ref).suggestedMapping);
+    expect(q2Preview).toHaveLength(23);
+    expect(q2Preview.some((row) => row.duplicate || row.problem !== null)).toBe(false);
+    backend.imports.discard(q2.token);
+
     // Year-end close (FR-28): revenue and expenses roll into retained earnings.
     const retained = backend.chartOfAccounts.findByCode(clientId, "3900");
     const netIncome = backend.reports.incomeStatement(clientId, FY2026).netIncomeCents;

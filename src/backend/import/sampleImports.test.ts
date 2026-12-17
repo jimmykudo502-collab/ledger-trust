@@ -73,6 +73,24 @@ describe("sample imports", () => {
     expect(visa.filter((row) => row.description.startsWith("PAYMENT")).map((row) => row.amountCents)).toEqual([27555, 31110, 34665]);
   });
 
+  it("reads the Q2 write-up with fixed asset purchases and sales (FR-38, FR-40)", () => {
+    const [sheet] = reader.readFile(fs.readFileSync(path.join(SAMPLES, "made-up-rental-chequing-q2-2026-fixed-assets.xlsx")));
+    const { mapping } = detectMapping(sheet.rows, "bank");
+    const rows = parseRows(sheet.rows, mapping);
+
+    expect(rows).toHaveLength(23);
+    expect(rows.every((row) => row.problem === null && row.date >= "2026-04-01" && row.date <= "2026-06-30")).toBe(true);
+    expect(net(rows.map((row) => row.amountCents))).toBe(419595);
+    const assetRows = rows.filter((row) => /PRESSURE WASHER|LAWN TRACTOR|UTILITY TRAILER|SALE$/.test(row.description));
+    expect(assetRows.map((row) => [row.date, row.amountCents])).toEqual([
+      ["2026-04-08", -124900],
+      ["2026-04-15", -480000],
+      ["2026-05-06", -235000],
+      ["2026-05-20", 90000],
+      ["2026-06-12", 560000],
+    ]);
+  });
+
   it("reads the pasted savings rows with day-first dates", () => {
     const [sheet] = reader.readText(fs.readFileSync(path.join(SAMPLES, "made-up-savings-paste.txt"), "utf8"));
     const { mapping, dateOrderAmbiguous } = detectMapping(sheet.rows, "bank");
