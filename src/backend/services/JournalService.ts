@@ -119,6 +119,23 @@ export class JournalService {
   }
 
   /**
+   * Links a posted line to a fixed asset in the register, or unlinks it
+   * (FR-38). Only the link changes, never the amounts, so this is allowed
+   * in locked years too.
+   * @param clientId The client.
+   * @param entryId The entry.
+   * @param lineNumber The line within the entry.
+   * @param fixedAssetId The asset, or null to unlink.
+   */
+  public tagLine(clientId: string, entryId: number, lineNumber: number, fixedAssetId: number | null): void {
+    const entry = this.require(clientId, entryId);
+    if (!entry.lines.some((line) => line.lineNumber === lineNumber)) {
+      throw new UserFacingError("That journal line no longer exists.");
+    }
+    this.repo(clientId).tagLine(entryId, lineNumber, fixedAssetId);
+  }
+
+  /**
    * Entries from the given sources with their lines, newest first.
    * @param clientId The client.
    * @param sources Which kinds of entry to include.

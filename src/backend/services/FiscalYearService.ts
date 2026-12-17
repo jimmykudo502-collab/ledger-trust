@@ -193,6 +193,7 @@ export class FiscalYearService implements PeriodGuard {
         debitCents: line.creditCents,
         creditCents: line.debitCents,
         memo: line.memo,
+        fixedAssetId: line.fixedAssetId,
       })),
     });
   }

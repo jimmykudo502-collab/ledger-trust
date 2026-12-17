@@ -25,6 +25,8 @@ export const journalLineInputSchema = z
     debitCents: centsSchema,
     creditCents: centsSchema,
     memo: z.string().max(500).nullable().optional(),
+    /** The fixed asset this line belongs to in the register (FR-38), if any. */
+    fixedAssetId: z.number().int().positive().nullable().optional(),
   })
   .refine((line) => (line.debitCents > 0) !== (line.creditCents > 0), {
     message: "Each line needs either a debit or a credit, not both.",
@@ -90,6 +92,8 @@ export interface JournalLineView {
   readonly debitCents: number;
   readonly creditCents: number;
   readonly memo: string | null;
+  /** The fixed asset this line belongs to (FR-38), if any. */
+  readonly fixedAssetId: number | null;
 }
 
 /** A posted journal entry with its lines. */

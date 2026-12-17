@@ -240,6 +240,57 @@ const fsMaps: Migration = {
   `,
 };
 
+/**
+ * Fixed asset register (FR-38 to FR-41): asset classes (the cost,
+ * accumulated depreciation and depreciation expense accounts plus default
+ * depreciation settings) and the assets themselves. Amounts are never stored
+ * on an asset: journal lines are tagged with the asset they belong to, and
+ * the register is computed from those lines (FR-31). Deleting an asset
+ * leaves its lines in the journal, untagged. An asset is disposed while its
+ * disposal entry exists.
+ */
+const fixedAssets: Migration = {
+  version: 6,
+  name: "fixed asset register",
+  sql: `
+    CREATE TABLE fixed_asset_classes (
+      id INTEGER PRIMARY KEY,
+      name TEXT NOT NULL UNIQUE ${notBlank("name")},
+      cost_account_id INTEGER NOT NULL UNIQUE REFERENCES accounts (id),
+      accumulated_account_id INTEGER NOT NULL REFERENCES accounts (id),
+      expense_account_id INTEGER NOT NULL REFERENCES accounts (id),
+      method TEXT NOT NULL CHECK (method IN ('straight_line', 'declining_balance')),
+      life_months INTEGER CHECK (life_months BETWEEN 1 AND 1200),
+      rate_bp INTEGER CHECK (rate_bp BETWEEN 1 AND 10000),
+      created_at TEXT NOT NULL DEFAULT ${NOW},
+      CHECK (cost_account_id <> accumulated_account_id),
+      CHECK ((method = 'straight_line') = (life_months IS NOT NULL)),
+      CHECK ((method = 'declining_balance') = (rate_bp IS NOT NULL))
+    ) STRICT;
+
+    CREATE TABLE fixed_assets (
+      id INTEGER PRIMARY KEY,
+      class_id INTEGER NOT NULL REFERENCES fixed_asset_classes (id),
+      description TEXT NOT NULL ${notBlank("description")},
+      acquired_on TEXT NOT NULL ${isoDate("acquired_on")},
+      method TEXT NOT NULL CHECK (method IN ('straight_line', 'declining_balance')),
+      life_months INTEGER CHECK (life_months BETWEEN 1 AND 1200),
+      rate_bp INTEGER CHECK (rate_bp BETWEEN 1 AND 10000),
+      salvage_cents INTEGER NOT NULL DEFAULT 0 CHECK (salvage_cents >= 0),
+      disposal_entry_id INTEGER UNIQUE REFERENCES journal_entries (id) ON DELETE SET NULL,
+      proceeds_cents INTEGER CHECK (proceeds_cents >= 0),
+      created_at TEXT NOT NULL DEFAULT ${NOW},
+      CHECK ((method = 'straight_line') = (life_months IS NOT NULL)),
+      CHECK ((method = 'declining_balance') = (rate_bp IS NOT NULL))
+    ) STRICT;
+
+    ALTER TABLE journal_lines ADD COLUMN fixed_asset_id INTEGER REFERENCES fixed_assets (id) ON DELETE SET NULL;
+
+    CREATE INDEX journal_lines_by_fixed_asset ON journal_lines (fixed_asset_id);
+    CREATE INDEX fixed_assets_by_class ON fixed_assets (class_id);
+  `,
+};
+
 /** Every client database migration, oldest first. */
 export const CLIENT_MIGRATIONS: readonly Migration[] = [
   initialSchema,
@@ -247,4 +298,5 @@ export const CLIENT_MIGRATIONS: readonly Migration[] = [
   transferMatches,
   yearEnd,
   fsMaps,
+  fixedAssets,
 ];

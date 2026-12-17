@@ -27,6 +27,8 @@ export interface JournalRepository {
   findEntry(entryId: number): JournalEntryView | undefined;
   /** Replaces an entry's date, description and lines, keeping its id. */
   replace(entryId: number, entry: JournalEntryInput): void;
+  /** Links one posted line to a fixed asset, or unlinks it (null). Amounts are untouched. */
+  tagLine(entryId: number, lineNumber: number, fixedAssetId: number | null): void;
 }
 
 interface EntryRow {
@@ -39,9 +41,8 @@ interface EntryRow {
   reversed_by: number | null;
 }
 
-interface LineRow extends Omit<JournalLineView, "memo"> {
+interface LineRow extends JournalLineView {
   journalEntryId: number;
-  memo: string | null;
 }
 
 const SELECT_ENTRIES = `
@@ -52,7 +53,7 @@ const SELECT_ENTRIES = `
 const SELECT_LINES = `
   SELECT l.journal_entry_id AS journalEntryId, l.line_number AS lineNumber, l.account_id AS accountId,
          a.code AS accountCode, a.name AS accountName, l.debit_cents AS debitCents,
-         l.credit_cents AS creditCents, l.memo
+         l.credit_cents AS creditCents, l.memo, l.fixed_asset_id AS fixedAssetId
   FROM journal_lines l JOIN accounts a ON a.id = l.account_id`;
 
 /**
@@ -129,6 +130,13 @@ export class SqliteJournalRepository implements JournalRepository {
     })();
   }
 
+  /** @inheritdoc */
+  public tagLine(entryId: number, lineNumber: number, fixedAssetId: number | null): void {
+    this.db
+      .prepare("UPDATE journal_lines SET fixed_asset_id = ? WHERE journal_entry_id = ? AND line_number = ?")
+      .run(fixedAssetId, entryId, lineNumber);
+  }
+
   private assemble(entries: EntryRow[], lines: LineRow[]): JournalEntryView[] {
     const byEntry = new Map<number, JournalLineView[]>();
     for (const { journalEntryId, ...line } of lines) {
@@ -148,11 +156,11 @@ export class SqliteJournalRepository implements JournalRepository {
 
   private insertLines(entryId: number, entry: JournalEntryInput): void {
     const insertLine = this.db.prepare(
-      `INSERT INTO journal_lines (journal_entry_id, line_number, account_id, debit_cents, credit_cents, memo)
-       VALUES (?, ?, ?, ?, ?, ?)`,
+      `INSERT INTO journal_lines (journal_entry_id, line_number, account_id, debit_cents, credit_cents, memo, fixed_asset_id)
+       VALUES (?, ?, ?, ?, ?, ?, ?)`,
     );
     entry.lines.forEach((line, index) => {
-      insertLine.run(entryId, index + 1, line.accountId, line.debitCents, line.creditCents, line.memo ?? null);
+      insertLine.run(entryId, index + 1, line.accountId, line.debitCents, line.creditCents, line.memo ?? null, line.fixedAssetId ?? null);
     });
   }
 

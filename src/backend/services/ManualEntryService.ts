@@ -39,15 +39,21 @@ export class ManualEntryService {
   }
 
   /**
-   * Changes a manual entry.
+   * Changes a manual entry. A line keeps its fixed asset link (FR-38) when
+   * it stays in the same position on the same account.
    * @param clientId The client.
    * @param entryId The entry.
    * @param input The new date, description and lines.
    */
   public update(clientId: string, entryId: number, input: ManualEntryInput): JournalEntryView {
-    this.requireManual(clientId, entryId);
+    const existing = this.requireManual(clientId, entryId);
     const entry = manualEntryInputSchema.parse(input);
-    this.journal.replace(clientId, entryId, { ...entry, source: "manual" });
+    const lines = entry.lines.map((line, index) => {
+      const before = existing.lines[index];
+      const keep = line.fixedAssetId === undefined && before?.accountId === line.accountId;
+      return keep ? { ...line, fixedAssetId: before.fixedAssetId } : line;
+    });
+    this.journal.replace(clientId, entryId, { ...entry, lines, source: "manual" });
     return this.journal.require(clientId, entryId);
   }
 
