@@ -12,6 +12,7 @@ import { SqliteJournalRepository } from "./repositories/JournalRepository";
 import { SqliteAccountRepository } from "./repositories/SqliteAccountRepository";
 import { SqliteClientRepository } from "./repositories/SqliteClientRepository";
 import { SqliteFsMapRepository } from "./repositories/FsMapRepository";
+import { SqliteFixedAssetRepository } from "./repositories/FixedAssetRepository";
 import { SqliteFiscalYearRepository } from "./repositories/FiscalYearRepository";
 import { SqliteReportRepository } from "./repositories/ReportRepository";
 import { SqliteStagingRepository } from "./repositories/StagingRepository";
@@ -28,6 +29,7 @@ import { ImportService } from "./services/ImportService";
 import { JournalService } from "./services/JournalService";
 import { FsMapService } from "./services/FsMapService";
 import { FiscalYearService } from "./services/FiscalYearService";
+import { FixedAssetService } from "./services/FixedAssetService";
 import { ManualEntryService } from "./services/ManualEntryService";
 import { MappedStatementService } from "./services/MappedStatementService";
 import { ReportService } from "./services/ReportService";
@@ -52,6 +54,7 @@ export interface Backend {
   readonly reports: ReportService;
   readonly mappedStatements: MappedStatementService;
   readonly fiscalYears: FiscalYearService;
+  readonly fixedAssets: FixedAssetService;
   readonly exports: ExportService;
   readonly journal: JournalService;
   readonly demo: DemoClientService;
@@ -127,6 +130,14 @@ export const createBackend = (dataDirectory: string, pdfPrinter: PdfPrinter): Ba
   const imports = new ImportService(new SpreadsheetReader(), bankAccounts, stagingFor, codingRules, transfers);
 
   const manualEntries = new ManualEntryService(journal);
+  const fixedAssets = new FixedAssetService(
+    (clientId) => new SqliteFixedAssetRepository(pool.get(clientId)),
+    journal,
+    chartOfAccounts,
+    reportsFor,
+    clientRepository,
+    inTransaction,
+  );
   const demo = new DemoClientService({
     clients,
     chartOfAccounts,
@@ -157,6 +168,7 @@ export const createBackend = (dataDirectory: string, pdfPrinter: PdfPrinter): Ba
     reports,
     mappedStatements,
     fiscalYears,
+    fixedAssets,
     exports: new ExportService(reports, clientRepository, pdfPrinter, mappedStatements),
     dispose: () => pool.closeAll(),
   };
