@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { REPORT_KINDS } from "../../common/reports/reportSchemas";
 import type { ReportDocument } from "../exports/reportDocuments";
 import { renderReportHtml } from "../exports/renderers";
+import { SqliteFixedAssetRepository } from "../repositories/FixedAssetRepository";
 import { SqliteFsMapRepository } from "../repositories/FsMapRepository";
 import { SqliteJournalRepository } from "../repositories/JournalRepository";
 import { SqliteReportRepository } from "../repositories/ReportRepository";
@@ -13,6 +14,7 @@ import { TempClientWorkspace } from "../testing/TempClientWorkspace";
 import { ChartOfAccountsService } from "./ChartOfAccountsService";
 import { ClientService } from "./ClientService";
 import { ExportService, suggestedFileName } from "./ExportService";
+import { FixedAssetService } from "./FixedAssetService";
 import { FsMapService } from "./FsMapService";
 import { JournalService } from "./JournalService";
 import { MappedStatementService } from "./MappedStatementService";
@@ -39,7 +41,14 @@ beforeEach(() => {
       printed.push(html);
       return new TextEncoder().encode("%PDF-fake");
     },
-  }, new MappedStatementService((id) => new SqliteReportRepository(pool.get(id)), fsMapsFor));
+  }, new MappedStatementService((id) => new SqliteReportRepository(pool.get(id)), fsMapsFor), new FixedAssetService(
+    (id) => new SqliteFixedAssetRepository(pool.get(id)),
+    journal,
+    chart,
+    (id) => new SqliteReportRepository(pool.get(id)),
+    workspace.clients,
+    workspace.inTransaction,
+  ));
   clientId = new ClientService(workspace.clients, [chart]).create({ name: "Made-up <Rentals> & Co", fiscalYearEnd: "2026-12-31" }).id;
   const cash = chart.create(clientId, { code: "1000", name: "Chequing", type: "asset" }).id;
   const rent = chart.create(clientId, { code: "4000", name: "Rent income", type: "revenue" }).id;

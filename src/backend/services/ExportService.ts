@@ -5,6 +5,7 @@ import { UserFacingError } from "../errors";
 import {
   balanceSheetDocument,
   generalLedgerDocument,
+  fixedAssetScheduleDocument,
   fsTrialBalanceDocument,
   incomeStatementDocument,
   mappedBalanceSheetDocument,
@@ -14,6 +15,7 @@ import {
 } from "../exports/reportDocuments";
 import { renderReportHtml, renderReportWorkbook } from "../exports/renderers";
 import type { ClientRepository } from "../repositories/ClientRepository";
+import type { FixedAssetService } from "./FixedAssetService";
 import type { MappedStatementService } from "./MappedStatementService";
 import type { ReportService } from "./ReportService";
 
@@ -38,12 +40,14 @@ export class ExportService {
    * @param clients Looks up the client's name.
    * @param pdf Prints HTML to PDF.
    * @param mapped Computes statements rolled up by an FS map.
+   * @param fixedAssets Builds the fixed asset continuity schedule.
    */
   public constructor(
     private readonly reports: ReportService,
     private readonly clients: ClientRepository,
     private readonly pdf: PdfPrinter,
     private readonly mapped: MappedStatementService,
+    private readonly fixedAssets: FixedAssetService,
   ) {}
 
   /**
@@ -86,6 +90,8 @@ export class ExportService {
     switch (kind) {
       case "trialBalance":
         return trialBalanceDocument(client.name, this.reports.trialBalance(clientId, options));
+      case "fixedAssetSchedule":
+        return fixedAssetScheduleDocument(client.name, this.fixedAssets.schedule(clientId, { from: options.from, to: options.to }));
       case "fsTrialBalance":
         return fsTrialBalanceDocument(client.name, this.mapped.trialBalance(clientId, options, map));
       case "generalLedger":

@@ -5,6 +5,7 @@ import type { ClientSummary } from "../../../common/clients/clientSchemas";
 import { ChartOfAccounts } from "../accounts/ChartOfAccounts";
 import { AddBankAccountDialog } from "../bankAccounts/AddBankAccountDialog";
 import { BankAccountTab } from "../bankAccounts/BankAccountTab";
+import { FixedAssets } from "../fixedAssets/FixedAssets";
 import { FsMaps } from "../fsMaps/FsMaps";
 import { CodingRules } from "../coding/CodingRules";
 import { JournalEntries } from "../journal/JournalEntries";
@@ -18,7 +19,7 @@ interface ClientWorkspaceProps {
 }
 
 /** Which tab is showing: chart of accounts, coding rules, or a bank account's id. */
-type TabKey = "accounts" | "fsMaps" | "rules" | "transfers" | "entries" | "reports" | "years" | number;
+type TabKey = "accounts" | "fsMaps" | "rules" | "transfers" | "entries" | "fixedAssets" | "reports" | "years" | number;
 
 /**
  * The open client: header, then a tab for the chart of accounts and one tab
@@ -96,6 +97,15 @@ export function ClientWorkspace({ client }: ClientWorkspaceProps) {
         <button
           type="button"
           role="tab"
+          aria-selected={tab === "fixedAssets"}
+          className={`tab${tab === "fixedAssets" ? " active" : ""}`}
+          onClick={() => setTab("fixedAssets")}
+        >
+          Fixed assets
+        </button>
+        <button
+          type="button"
+          role="tab"
           aria-selected={tab === "reports"}
           className={`tab${tab === "reports" ? " active" : ""}`}
           onClick={() => setTab("reports")}
@@ -149,6 +159,8 @@ export function ClientWorkspace({ client }: ClientWorkspaceProps) {
         <YearEnd clientId={client.id} />
       ) : tab === "reports" ? (
         <Reports client={client} />
+      ) : tab === "fixedAssets" ? (
+        <FixedAssets client={client} />
       ) : tab === "entries" ? (
         <JournalEntries clientId={client.id} />
       ) : tab === "transfers" ? (

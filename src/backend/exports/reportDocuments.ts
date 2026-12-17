@@ -1,6 +1,7 @@
 import { ACCOUNT_TYPE_LABELS } from "../../common/accounts/accountSchemas";
 import { formatLongDate } from "../../common/dates";
 import type { DateRange } from "../../common/fiscalYears";
+import type { FixedAssetSchedule, ScheduleRow, ScheduleTotals } from "../../common/fixedAssets/fixedAssetSchemas";
 import { FS_MAP_LABELS, FS_SECTION_INFO, type FsMap } from "../../common/fsMaps/fsMapSchemas";
 import { balanceSheetBlocks, incomeStatementBlocks, type StatementBlock } from "../../common/reports/mappedStatementLayout";
 import type { FsTrialBalance, MappedBalanceSheet, MappedIncomeStatement } from "../../common/reports/mappedStatementSchemas";
@@ -138,6 +139,69 @@ export const fsTrialBalanceDocument = (clientName: string, report: FsTrialBalanc
         ]),
         row([text("Totals"), null, money(report.totals.debitCents), money(report.totals.creditCents), null], "total"),
       ],
+    },
+  ],
+});
+
+const SCHEDULE_COLUMNS = [
+  col("Asset"),
+  col("Acquired"),
+  col("Cost opening", true),
+  col("Additions", true),
+  col("Disposals", true),
+  col("Cost closing", true),
+  col("Acc. dep. opening", true),
+  col("Depreciation", true),
+  col("Acc. dep. disposals", true),
+  col("Acc. dep. closing", true),
+  col("Net book value", true),
+  col("Proceeds", true),
+  col("Gain (loss)", true),
+];
+
+const scheduleAmounts = (values: ScheduleRow | ScheduleTotals): DocCell[] => [
+  values.costOpeningCents ? money(values.costOpeningCents) : null,
+  values.costAdditionsCents ? money(values.costAdditionsCents) : null,
+  values.costDisposalsCents ? money(values.costDisposalsCents) : null,
+  money(values.costClosingCents),
+  values.accumulatedOpeningCents ? money(values.accumulatedOpeningCents) : null,
+  values.depreciationCents ? money(values.depreciationCents) : null,
+  values.accumulatedDisposalsCents ? money(values.accumulatedDisposalsCents) : null,
+  money(values.accumulatedClosingCents),
+  money(values.netBookValueCents),
+  values.proceedsCents ? money(values.proceedsCents) : null,
+  values.gainLossCents ? money(values.gainLossCents) : null,
+];
+
+/**
+ * Fixed asset continuity schedule as a document (FR-41): one section per
+ * asset class with its total and general ledger balances, then the total.
+ * @param clientName The client's name.
+ * @param report The schedule.
+ */
+export const fixedAssetScheduleDocument = (clientName: string, report: FixedAssetSchedule): ReportDocument => ({
+  clientName,
+  title: REPORT_TITLES.fixedAssetSchedule,
+  period: periodText("fixedAssetSchedule", report.range),
+  sections: [
+    ...report.groups.map((group) => ({
+      heading: `${group.name} (${group.costAccount}; ${group.accumulatedAccount})`,
+      columns: SCHEDULE_COLUMNS,
+      rows: [
+        ...group.rows.map((r) =>
+          row([text(r.disposedOn ? `${r.description} (disposed ${r.disposedOn})` : r.description), text(r.acquiredOn), ...scheduleAmounts(r)]),
+        ),
+        row([text(`Total ${group.name.toLowerCase()}`), null, ...scheduleAmounts(group.totals)], "subtotal"),
+        row(
+          [text("General ledger"), null, null, null, null, money(group.ledgerCostCents), null, null, null, money(group.ledgerAccumulatedCents), null, null, null],
+          "subtle",
+        ),
+      ],
+    })),
+    {
+      heading: null,
+      columns: SCHEDULE_COLUMNS,
+      rows: [row([text("Total fixed assets"), null, ...scheduleAmounts(report.totals)], "total")],
     },
   ],
 });

@@ -22,7 +22,9 @@ import {
   type StatementLayout,
 } from "../../../common/reports/mappedStatementSchemas";
 import { FS_MAP_LABELS, FS_MAPS, type FsMap } from "../../../common/fsMaps/fsMapSchemas";
+import type { FixedAssetSchedule } from "../../../common/fixedAssets/fixedAssetSchemas";
 import type { FiscalYearView } from "../../../common/years/yearSchemas";
+import { FixedAssetScheduleView } from "../fixedAssets/FixedAssetScheduleView";
 import { lockedYearFor } from "../years/yearLogic";
 import { ReverseDialog } from "../years/ReverseDialog";
 import { presetRange, RANGE_PRESET_LABELS, type RangePreset } from "./reportRangeLogic";
@@ -36,6 +38,7 @@ interface ReportsProps {
 type LoadedReport =
   | { kind: "trialBalance"; data: TrialBalance }
   | { kind: "fsTrialBalance"; data: FsTrialBalance }
+  | { kind: "fixedAssetSchedule"; data: FixedAssetSchedule }
   | { kind: "generalLedger"; data: GeneralLedger }
   | { kind: "balanceSheet"; data: BalanceSheet }
   | { kind: "incomeStatement"; data: IncomeStatement }
@@ -124,6 +127,8 @@ export function Reports({ client }: ReportsProps) {
           return { kind, data: await window.reports.trialBalance(client.id, options) };
         case "fsTrialBalance":
           return { kind, data: await window.mappedStatements.trialBalance(client.id, options, fsMap) };
+        case "fixedAssetSchedule":
+          return { kind, data: await window.fixedAssets.schedule(client.id, range) };
         case "generalLedger":
           return { kind, data: await window.reports.generalLedger(client.id, options) };
         case "balanceSheet":
@@ -278,6 +283,7 @@ export function Reports({ client }: ReportsProps) {
       {report?.kind === "fsTrialBalance" && kind === "fsTrialBalance" && report.data.map === fsMap && (
         <FsTrialBalanceView report={report.data} onOpenAccount={openAccount} />
       )}
+      {report?.kind === "fixedAssetSchedule" && kind === "fixedAssetSchedule" && <FixedAssetScheduleView report={report.data} />}
       {report?.kind === "generalLedger" && kind === "generalLedger" && (
         <GeneralLedgerView
           report={report.data}

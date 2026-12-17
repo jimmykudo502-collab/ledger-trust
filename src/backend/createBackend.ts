@@ -169,7 +169,7 @@ export const createBackend = (dataDirectory: string, pdfPrinter: PdfPrinter): Ba
     mappedStatements,
     fiscalYears,
     fixedAssets,
-    exports: new ExportService(reports, clientRepository, pdfPrinter, mappedStatements),
+    exports: new ExportService(reports, clientRepository, pdfPrinter, mappedStatements, fixedAssets),
     dispose: () => pool.closeAll(),
   };
 };
