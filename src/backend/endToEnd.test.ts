@@ -97,6 +97,21 @@ describe("end to end with a made-up client (step 10)", () => {
         expect(fsTb.sections.find((s) => s.section === section.section)?.fsAmountCents ?? 0).toBe(section.totalCents);
       }
     }
+    // The fixed asset register ties to the ledger and shows the snow blower waiting to be added (FR-38 to FR-41).
+    const register = backend.fixedAssets.overview(clientId);
+    expect(register.unregistered.map((addition) => addition.amountCents)).toEqual([185000]);
+    const schedule = backend.fixedAssets.schedule(clientId, Q1);
+    const buildings = schedule.groups.find((group) => group.name === "Buildings");
+    expect(buildings.totals).toMatchObject({ costClosingCents: 45000000, depreciationCents: 280000, unpostedCents: 0 });
+    expect(buildings.ledgerCostCents).toBe(buildings.totals.costClosingCents);
+    expect(buildings.ledgerAccumulatedCents).toBe(buildings.totals.accumulatedClosingCents);
+    const [snowBlower] = register.unregistered;
+    const equipment = register.classes.find((assetClass) => assetClass.name === "Equipment");
+    backend.fixedAssets.addFromLine(clientId, snowBlower.entryId, snowBlower.lineNumber, {
+      classId: equipment.id, description: "Snow blower", acquiredOn: snowBlower.date, method: "declining_balance", lifeMonths: null, rateBp: 2000, salvageCents: 0,
+    }, null);
+    expect(backend.fixedAssets.schedule(clientId, Q1).totals.costClosingCents).toBe(45000000 + 185000);
+
     const external = backend.mappedStatements.incomeStatement(clientId, Q1, "external");
     expect(external.operatingExpenses.lines.map((line) => line.code)).toEqual(["600", "610", "690"]);
 
@@ -128,7 +143,7 @@ describe("end to end with a made-up client (step 10)", () => {
     expect(nextYear.rows.filter((row) => row.type === "revenue" || row.type === "expense").every((row) => row.openingCents === 0)).toBe(true);
 
     // The locked year can't change; corrections go through reversing entries (FR-27).
-    const depreciation = backend.manualEntries.list(clientId).find((entry) => entry.description === "Q1 building depreciation");
+    const depreciation = backend.manualEntries.list(clientId).find((entry) => entry.description.startsWith("Depreciation to March 31, 2026"));
     expect(() => backend.manualEntries.delete(clientId, depreciation.id)).toThrow(/which is locked/);
     const reversalId = backend.fiscalYears.reverse(clientId, depreciation.id, "2027-01-01");
     expect(backend.manualEntries.list(clientId).find((entry) => entry.id === reversalId)?.reversesEntryId).toBe(depreciation.id);
@@ -147,6 +162,8 @@ describe("end to end with a made-up client (step 10)", () => {
       const workbook = XLSX.read(xlsx.bytes, { type: "buffer" });
       expect(workbook.Sheets[workbook.SheetNames[0]].A1.v).toBe("Demo - Maple Street Rentals (made-up)");
     }
+    await backend.exports.export(clientId, "fixedAssetSchedule", FY2026, "pdf");
+    expect(printed.at(-1)).toContain("Rental building - 12 Example Street (made-up)");
 
     // Unlocking the closed year removes its closing entry and reopens it.
     backend.fiscalYears.unlock(clientId, "2026-12-31");

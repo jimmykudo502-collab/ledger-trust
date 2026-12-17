@@ -148,6 +148,7 @@ export const createBackend = (dataDirectory: string, pdfPrinter: PdfPrinter): Ba
     posting,
     manualEntries,
     fsMaps,
+    fixedAssets,
   });
 
   return {

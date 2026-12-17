@@ -5,12 +5,15 @@ import type { BankPostingService } from "../services/BankPostingService";
 import type { ChartOfAccountsService } from "../services/ChartOfAccountsService";
 import type { ClientService } from "../services/ClientService";
 import type { CodingRuleService } from "../services/CodingRuleService";
+import type { FixedAssetService } from "../services/FixedAssetService";
 import type { FsMapService } from "../services/FsMapService";
 import type { StagingRepositoryProvider } from "../services/ImportService";
 import type { ManualEntryService } from "../services/ManualEntryService";
 import type { TransferService } from "../services/TransferService";
 import {
   DEMO_ACCOUNTS,
+  DEMO_ASSET_CLASSES,
+  DEMO_BUILDING,
   DEMO_CLIENT_NAME,
   DEMO_ENTRIES,
   DEMO_FS_MAP,
@@ -31,6 +34,7 @@ export interface DemoDependencies {
   readonly posting: BankPostingService;
   readonly manualEntries: ManualEntryService;
   readonly fsMaps: FsMapService;
+  readonly fixedAssets: FixedAssetService;
 }
 
 /**
@@ -52,7 +56,7 @@ export class DemoClientService {
    * @returns The new client.
    */
   public create(): ClientSummary {
-    const { clients, chartOfAccounts, bankAccounts, codingRules, transfers, posting, manualEntries, fsMaps } = this.deps;
+    const { clients, chartOfAccounts, bankAccounts, codingRules, transfers, posting, manualEntries, fsMaps, fixedAssets } = this.deps;
     const client = clients.create({ name: DEMO_CLIENT_NAME, fiscalYearEnd: "2026-12-31" });
     const tabCodes = new Set(DEMO_TABS.map((tab) => tab.code));
     for (const account of DEMO_ACCOUNTS.filter((a) => !tabCodes.has(a.code))) {
@@ -80,13 +84,35 @@ export class DemoClientService {
       if (!account) throw new UserFacingError(`Demo account ${code} is missing.`);
       return account.id;
     };
-    for (const entry of DEMO_ENTRIES) {
+    const entries = DEMO_ENTRIES.map((entry) =>
       manualEntries.create(client.id, {
         date: entry.date,
         description: entry.description,
         lines: entry.lines.map(([code, debitCents, creditCents]) => ({ accountId: accountId(code), debitCents, creditCents })),
-      });
-    }
+      }),
+    );
+
+    // Fixed asset register: the building from the opening balances, depreciated for Q1.
+    const classes = DEMO_ASSET_CLASSES.map(({ name, codes: [cost, accumulated, expense], lifeMonths, rateBp }) =>
+      fixedAssets.createClass(client.id, {
+        name,
+        costAccountId: accountId(cost),
+        accumulatedAccountId: accountId(accumulated),
+        expenseAccountId: accountId(expense),
+        method: lifeMonths === null ? "declining_balance" : "straight_line",
+        lifeMonths,
+        rateBp,
+      }),
+    );
+    const buildingLine = entries[0].lines.find((line) => line.accountId === classes[0].costAccountId);
+    fixedAssets.addFromLine(
+      client.id,
+      entries[0].id,
+      buildingLine.lineNumber,
+      { classId: classes[0].id, description: DEMO_BUILDING.description, acquiredOn: DEMO_BUILDING.acquiredOn, method: "straight_line", lifeMonths: 480, rateBp: null, salvageCents: DEMO_BUILDING.salvageCents },
+      null,
+    );
+    fixedAssets.postDepreciation(client.id, DEMO_BUILDING.depreciatedThrough);
 
     fsMaps.addStarterLines(client.id, "internal");
     fsMaps.addStarterLines(client.id, "external");

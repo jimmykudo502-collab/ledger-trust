@@ -8,7 +8,7 @@ Guidance for Claude Code when working in this repository.
 
 Phase 2 adds internal and external financial statement (FS) maps: each account maps to one numbered FS line per map, and the balance sheet and income statement can be laid out by account, internal FS or external FS from the same journal data.
 
-The full requirements are in [docs/phase-1-prd.md](docs/phase-1-prd.md) (Phase 2 FS maps are section 4.12, FR-33 to FR-37). Read it before planning any feature and reference requirement IDs (`FR-n`) in plans and commit messages.
+The full requirements are in [docs/phase-1-prd.md](docs/phase-1-prd.md) (Phase 2: FS maps are section 4.12, FR-33 to FR-37; the fixed asset register is section 4.13, FR-38 to FR-41). Read it before planning any feature and reference requirement IDs (`FR-n`) in plans and commit messages.
 
 ### Stack
 
@@ -43,7 +43,7 @@ The full requirements are in [docs/phase-1-prd.md](docs/phase-1-prd.md) (Phase 2
 9. PDF and Excel export (done)
 10. Testing with made-up client data before any real files are used (done: demo client + `src/backend/endToEnd.test.ts`)
 
-Phase 2 so far: FS maps and mapped statements (FR-33 to FR-36, done), trial balance by FS map (FR-37, done).
+Phase 2 so far: FS maps and mapped statements (FR-33 to FR-36, done), trial balance by FS map (FR-37, done), fixed asset register (FR-38 to FR-41, done).
 
 Treat each step as a phase of a multi-phase plan (see Workflow). Out of scope for Phase 1: A/R and A/P aging, invoicing, payroll, sales tax, inventory, multi-user, cloud sync, bank feeds, bank reconciliation and multi-currency.
 
@@ -86,6 +86,7 @@ src/
                      ClientDatabaseFactory, MigrationRunner, clientMigrations.ts
     templates/       Master chart of accounts template store (JSON file; v2 also holds FS map lines)
     fsMaps/          Starter FS lines for the internal and external maps (FR-35)
+    fixedAssets/     Depreciation arithmetic and the continuity schedule builder (FR-39, FR-41)
     import/          SpreadsheetReader (SheetJS), columnDetection, rowParsing,
                      importDates, duplicates: pure import logic used by ImportService
     posting/         bankEntryLines (FR-16), pickRule (FR-18), findTransferPairs (FR-19)
@@ -113,6 +114,7 @@ Vite configs: `vite.main.config.ts`, `vite.preload.config.ts`, `vite.renderer.co
 - Work that spans repositories (e.g. a journal entry plus its staged row's status) runs inside the injected `TransactionRunner`, so it all commits or all rolls back.
 - `FiscalYearService` is the journal's `PeriodGuard`: nothing dated in a locked fiscal year can be posted, replaced or deleted. Only the year-end close/reopen bypass it (`postClosingEntry`, `deleteClosingEntry`).
 - FS maps live in `fs_lines` (one row per line, `map` is internal/external) and `account_fs_lines` (one row per account per map; a composite foreign key keeps an account's internal line on the internal map). `FsMapService` enforces that balance sheet accounts only go on balance sheet lines. Mapped statements (`MappedStatementService`) reuse `ReportRepository.balances`; the screen and exports share the row order in `src/common/reports/mappedStatementLayout.ts`.
+- The fixed asset register lives in `fixed_asset_classes` and `fixed_assets`; amounts are never stored there. `journal_lines.fixed_asset_id` tags each line with its asset (set via `JournalLineInput.fixedAssetId` or `JournalService.tagLine`), and `FixedAssetService` builds the schedule from tagged lines on each class's cost and accumulated depreciation accounts. An asset is disposed while its `disposal_entry_id` entry exists. Register entries post as `source: "manual"`.
 - Reports never store anything: every report comes from `ReportRepository.balances` (opening before the range, period debits/credits, closing) and `ledgerLines`. Year-end closing entries dated inside the range are left out of period figures unless `includeClosingEntries` is set; the income statement always leaves them out.
 
 ### Adding a new IPC feature

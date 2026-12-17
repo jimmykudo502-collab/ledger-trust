@@ -20,6 +20,9 @@ export const DEMO_ACCOUNTS: readonly AccountInput[] = [
   { code: "1010", name: "Savings", type: "asset" },
   { code: "1500", name: "Building", type: "asset" },
   { code: "1510", name: "Accumulated depreciation - building", type: "asset" },
+  { code: "1600", name: "Equipment", type: "asset" },
+  { code: "1610", name: "Accumulated depreciation - equipment", type: "asset" },
+  { code: "1990", name: "Proceeds on disposal of assets", type: "asset" },
   { code: "2100", name: "Visa", type: "liability" },
   { code: "2500", name: "Mortgage payable", type: "liability" },
   { code: "3000", name: "Owner's capital", type: "equity" },
@@ -27,6 +30,7 @@ export const DEMO_ACCOUNTS: readonly AccountInput[] = [
   { code: "4000", name: "Rental income", type: "revenue" },
   { code: "4010", name: "Late fees", type: "revenue" },
   { code: "4900", name: "Interest income", type: "revenue" },
+  { code: "4950", name: "Gain or loss on disposal of assets", type: "revenue" },
   { code: "5100", name: "Repairs and maintenance", type: "expense" },
   { code: "5200", name: "Utilities", type: "expense" },
   { code: "5300", name: "Property tax", type: "expense" },
@@ -51,6 +55,9 @@ export const DEMO_FS_MAP: readonly [string, string, string][] = [
   ["1010", "1000", "100"],
   ["1500", "1500", "150"],
   ["1510", "1590", "150"],
+  ["1600", "1500", "150"],
+  ["1610", "1590", "150"],
+  ["1990", "1300", "120"],
   ["1999", "1300", "120"],
   ["2100", "2100", "200"],
   ["2500", "2500", "250"],
@@ -59,6 +66,7 @@ export const DEMO_FS_MAP: readonly [string, string, string][] = [
   ["4000", "4000", "400"],
   ["4010", "4100", "400"],
   ["4900", "7000", "700"],
+  ["4950", "7000", "700"],
   ["5100", "6600", "600"],
   ["5200", "6700", "600"],
   ["5300", "6500", "600"],
@@ -187,11 +195,34 @@ export const DEMO_ENTRIES: readonly { date: string; description: string; lines: 
     ],
   },
   {
-    date: "2026-03-31",
-    description: "Q1 building depreciation",
+    date: "2026-03-20",
+    description: "Snow blower bought by the owner personally",
     lines: [
-      ["6000", 280000, 0],
-      ["1510", 0, 280000],
+      ["1600", 185000, 0],
+      ["3000", 0, 185000],
     ],
   },
 ];
+
+/**
+ * Fixed asset classes (FR-38): [name, cost, accumulated depreciation and
+ * expense account codes, straight-line life in months or declining rate in
+ * basis points].
+ */
+export const DEMO_ASSET_CLASSES: readonly { name: string; codes: [string, string, string]; lifeMonths: number | null; rateBp: number | null }[] = [
+  { name: "Buildings", codes: ["1500", "1510", "6000"], lifeMonths: 480, rateBp: null },
+  { name: "Equipment", codes: ["1600", "1610", "6000"], lifeMonths: null, rateBp: 2000 },
+];
+
+/**
+ * The building in the opening balances, put in the register. Over 40 years
+ * with 2,000.00 salvage it depreciates 2,800.00 a quarter. The snow blower
+ * is left out so the register shows it as a purchase waiting to be added.
+ */
+export const DEMO_BUILDING = {
+  description: "Rental building - 12 Example Street (made-up)",
+  acquiredOn: "2026-01-01",
+  salvageCents: 200000,
+  /** Depreciation is posted through the register to this date. */
+  depreciatedThrough: "2026-03-31",
+};
